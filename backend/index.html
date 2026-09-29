@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ClosetLab - Personal Avatar & Outfit Studio</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 1.5rem; }
+    h1 { text-align: center; margin-top: 0; color: #38bdf8; }
+
+    .app-layout { display: grid; grid-template-columns: 360px 1fr; gap: 1.5rem; max-width: 1400px; margin: 0 auto; }
+    .panel { background: #1e293b; padding: 1.2rem; border-radius: 12px; border: 1px solid #334155; }
+
+    select, input, button { padding: 0.53rem; border: 1px solid #475569; border-radius: 6px; font-size: 0.9rem; background: #0f172a; color: white; width: 100%; margin-bottom: 0.5rem; }
+    button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0369a1; }
+
+    .wardrobe-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; max-height: 400px; overflow-y: auto; margin-top: 0.5rem; }
+    .clothing-card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 0.5rem; text-align: center; cursor: pointer; }
+    .clothing-card:hover { border-color: #38bdf8; }
+    .clothing-card img { width: 100%; height: 100px; object-fit: contain; }
+
+    /* Canvas Studio Area */
+    .canvas-container {
+      width: 100%; height: 620px; background: #020617; border: 2px dashed #334155; border-radius: 12px;
+      position: relative; overflow: hidden; display: flex; justify-content: center; align-items: center;
+    }
+
+    /* Base Avatar Model */
+    #userAvatar { height: 95%; object-fit: contain; pointer-events: none; user-select: none; }
+
+    /* Draggable Canvas Item */
+    .draggable-item { position: absolute; cursor: move; width: 220px; user-select: none; border: 1px dashed transparent; }
+    .draggable-item:hover { border-color: #38bdf8; }
+    .draggable-item img { width: 100%; pointer-events: none; }
+
+    /* Floating Layer Controls */
+    .layer-controls {
+      position: absolute; top: -25px; left: 0; display: none; gap: 4px; background: #0f172a; padding: 2px 6px; border-radius: 4px; border: 1px solid #334155;
+    }
+    .draggable-item:hover .layer-controls { display: flex; }
+    .layer-btn { width: 20px; height: 20px; padding: 0; font-size: 0.75rem; line-height: 18px; text-align: center; background: #334155; }
+    .layer-btn.delete { background: #ef4444; }
+  </style>
+</head>
+<body>
+
+  <h1>✨ ClosetLab: Avatar & Outfit Studio</h1>
+
+  <div class="app-layout">
+    
+    <!-- LEFT PANEL: AVATAR & CLOTHES UPLOAD -->
+    <div class="panel">
+      <h3>1. Your Personal Avatar Base</h3>
+      <input type="file" id="avatarInput" accept="image/*" onchange="loadCustomAvatar(event)">
+      
+      <h3 style="margin-top: 1.5rem;">2. Add Real Clothes</h3>
+      <select id="categorySelect">
+        <option value="top">Top</option>
+        <option value="bottom">Bottom</option>
+        <option value="shoes">Shoes</option>
+        <option value="outerwear">Outerwear</option>
+      </select>
+      <input type="file" id="imageInput" accept="image/*">
+      <button onclick="uploadClothing()">Process Item (Line-Art AI)</button>
+      <span id="status" style="font-size: 0.8rem; font-weight: bold; color: #38bdf8;"></span>
+
+      <h3 style="margin-top: 1.5rem;">3. Virtual Closet</h3>
+      <div class="wardrobe-grid" id="closetGrid"></div>
+    </div>
+
+    <!-- RIGHT PANEL: DRESS-UP STUDIO -->
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <h3>Dress-Up Canvas</h3>
+        <button onclick="clearCanvas()" style="width:auto; background:#ef4444; padding:0.4rem 1rem;">Clear Canvas</button>
+      </div>
+
+      <div class="canvas-container" id="canvas">
+        <img id="userAvatar" src="https://illustrations.popsy.co/white/standing-person.svg" alt="Avatar">
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const API_URL = 'http://127.0.0.1:8000/api/clothing/';
+    let activeDrag = null;
+    let currentZIndex = 10;
+
+    function loadCustomAvatar(event) {
+      const file = event.target.files[0];
+      if (file) {
+        document.getElementById('userAvatar').src = URL.createObjectURL(file);
+      }
+    }
+
+    async function loadCloset() {
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        const grid = document.getElementById('closetGrid');
+        grid.innerHTML = '';
+
+        data.forEach(item => {
+          const imgUrl = item.processed_image || item.original_image;
+          grid.innerHTML += `
+            <div class="clothing-card" onclick="addToCanvas('${imgUrl}', '${item.category}')">
+              <img src="${imgUrl}" alt="${item.category}">
+              <div style="font-size:0.75rem; text-transform:uppercase; font-weight:bold; margin-top:4px; color:#94a3b8;">${item.category}</div>
+            </div>
+          `;
+        });
+      } catch (err) {
+        document.getElementById('status').textContent = 'Server Disconnected!';
+      }
+    }
+
+    async function uploadClothing() {
+      const fileInput = document.getElementById('imageInput');
+      const category = document.getElementById('categorySelect').value;
+      const status = document.getElementById('status');
+
+      if (!fileInput.files[0]) return alert('Select a clothing picture!');
+
+      const formData = new FormData();
+      formData.append('original_image', fileInput.files[0]);
+      formData.append('category', category);
+
+      status.textContent = '⚡ Running Line-Art AI Processor...';
+
+      try {
+        const res = await fetch(API_URL, { method: 'POST', body: formData });
+        if (res.ok) {
+          status.textContent = '✅ Added to Wardrobe!';
+          fileInput.value = '';
+          loadCloset();
+        } else {
+          status.textContent = '❌ Upload Error!';
+        }
+      } catch (err) {
+        status.textContent = '❌ Connection Error!';
+      }
+    }
+
+    // Add item with Z-Index layering & preset snapping
+    function addToCanvas(imgSrc, category) {
+      const canvas = document.getElementById('canvas');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'draggable-item';
+      
+      // Category Auto-Snap position presets
+      if (category === 'top' || category === 'outerwear') {
+        wrapper.style.left = '38%'; wrapper.style.top = '18%';
+      } else if (category === 'bottom') {
+        wrapper.style.left = '38%'; wrapper.style.top = '42%';
+      } else if (category === 'shoes') {
+        wrapper.style.left = '38%'; wrapper.style.top = '72%';
+      } else {
+        wrapper.style.left = '38%'; wrapper.style.top = '30%';
+      }
+
+      currentZIndex += 1;
+      wrapper.style.zIndex = currentZIndex;
+
+      wrapper.innerHTML = `
+        <div class="layer-controls">
+          <button class="layer-btn" onclick="adjustZIndex(this.parentNode.parentNode, 1)">▲</button>
+          <button class="layer-btn" onclick="adjustZIndex(this.parentNode.parentNode, -1)">▼</button>
+          <button class="layer-btn delete" onclick="this.parentNode.parentNode.remove()">✕</button>
+        </div>
+        <img src="${imgSrc}">
+      `;
+
+      wrapper.addEventListener('mousedown', (e) => { 
+        if (e.target.tagName !== 'BUTTON') {
+          activeDrag = wrapper; 
+        }
+      });
+      
+      canvas.appendChild(wrapper);
+    }
+
+    function adjustZIndex(element, change) {
+      let current = parseInt(window.getComputedStyle(element).zIndex) || 1;
+      element.style.zIndex = Math.max(1, current + change);
+    }
+
+    document.addEventListener('mousemove', (e) => {
+      if (!activeDrag) return;
+      const canvas = document.getElementById('canvas').getBoundingClientRect();
+      activeDrag.style.left = `${e.clientX - canvas.left - (activeDrag.offsetWidth / 2)}px`;
+      activeDrag.style.top = `${e.clientY - canvas.top - (activeDrag.offsetHeight / 2)}px`;
+    });
+
+    document.addEventListener('mouseup', () => { activeDrag = null; });
+
+    function clearCanvas() {
+      document.querySelectorAll('.draggable-item').forEach(el => el.remove());
+    }
+
+    loadCloset();
+  </script>
+</body>
+</html>
