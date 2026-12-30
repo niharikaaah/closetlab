@@ -13,8 +13,7 @@ class ClothingItemViewSet(viewsets.ModelViewSet):
         item = serializer.save()
         if item.original_image:
             processed = process_clothing_image(item.original_image.read())
-            filename = f"closetlab_item_{item.pk}.png"
-            item.processed_image.save(filename, ContentFile(processed), save=True)
+            item.processed_image.save(f"closetlab_item_{item.pk}.png", ContentFile(processed), save=True)
 
 
 class OutfitViewSet(viewsets.ModelViewSet):
