@@ -1,205 +1,164 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>ClosetLab - Personal Avatar & Outfit Studio</title>
-  <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 1.5rem; }
-    h1 { text-align: center; margin-top: 0; color: #38bdf8; }
-
-    .app-layout { display: grid; grid-template-columns: 360px 1fr; gap: 1.5rem; max-width: 1400px; margin: 0 auto; }
-    .panel { background: #1e293b; padding: 1.2rem; border-radius: 12px; border: 1px solid #334155; }
-
-    select, input, button { padding: 0.53rem; border: 1px solid #475569; border-radius: 6px; font-size: 0.9rem; background: #0f172a; color: white; width: 100%; margin-bottom: 0.5rem; }
-    button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; }
-    button:hover { background: #0369a1; }
-
-    .wardrobe-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; max-height: 400px; overflow-y: auto; margin-top: 0.5rem; }
-    .clothing-card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 0.5rem; text-align: center; cursor: pointer; }
-    .clothing-card:hover { border-color: #38bdf8; }
-    .clothing-card img { width: 100%; height: 100px; object-fit: contain; }
-
-    /* Canvas Studio Area */
-    .canvas-container {
-      width: 100%; height: 620px; background: #020617; border: 2px dashed #334155; border-radius: 12px;
-      position: relative; overflow: hidden; display: flex; justify-content: center; align-items: center;
-    }
-
-    /* Base Avatar Model */
-    #userAvatar { height: 95%; object-fit: contain; pointer-events: none; user-select: none; }
-
-    /* Draggable Canvas Item */
-    .draggable-item { position: absolute; cursor: move; width: 220px; user-select: none; border: 1px dashed transparent; }
-    .draggable-item:hover { border-color: #38bdf8; }
-    .draggable-item img { width: 100%; pointer-events: none; }
-
-    /* Floating Layer Controls */
-    .layer-controls {
-      position: absolute; top: -25px; left: 0; display: none; gap: 4px; background: #0f172a; padding: 2px 6px; border-radius: 4px; border: 1px solid #334155;
-    }
-    .draggable-item:hover .layer-controls { display: flex; }
-    .layer-btn { width: 20px; height: 20px; padding: 0; font-size: 0.75rem; line-height: 18px; text-align: center; background: #334155; }
-    .layer-btn.delete { background: #ef4444; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f3e8">
+<title>ClosetLab — your little dress-up studio</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap');
+:root{--paper:#faf6eb;--ink:#29251f;--pink:#e7a0b2;--pink-soft:#f3d9df;--muted:#80796d;--line:#302b25;--shadow:#d9cbd0}
+*{box-sizing:border-box}
+body{margin:0;background:#f0e9df;color:var(--ink);font-family:'Patrick Hand','Comic Sans MS',cursive;padding:22px}
+button,input,select{font:inherit}
+button{cursor:pointer;color:var(--ink)}
+.page{max-width:1500px;margin:0 auto}
+.masthead{display:flex;align-items:end;justify-content:space-between;margin:0 8px 18px;gap:12px}
+.brand{font:700 34px 'Kalam',cursive;letter-spacing:1px;margin:0}
+.brand small{font:400 15px 'Patrick Hand',cursive;color:var(--muted);display:block;letter-spacing:1px}
+.local-note{font-size:15px;color:var(--muted)}
+.workspace{display:grid;grid-template-columns:minmax(320px,.9fr) minmax(420px,1.1fr);gap:28px;align-items:stretch}
+.paper-card{background:var(--paper);border:2px solid var(--line);border-radius:34px 28px 32px 26px;box-shadow:8px 8px 0 var(--shadow);padding:24px;min-height:720px;position:relative}
+.avatar-card{display:flex;flex-direction:column}
+.section-title{font:700 22px 'Kalam',cursive;margin:0 0 5px}
+.subtle{color:var(--muted);font-size:16px}
+.avatar-stage{margin:16px auto 18px;width:min(100%,520px);height:535px;border:2px solid var(--line);border-radius:26px 20px 25px 18px;background:#e9e2d3;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.avatar-stage:before{content:"";position:absolute;inset:10px;border:1px solid #b7ab97;border-radius:20px;pointer-events:none}
+#avatar{position:absolute;max-height:96%;max-width:94%;object-fit:contain;z-index:1;pointer-events:none}
+#avatarPlaceholder{width:65%;height:90%;opacity:.82}
+.garment{position:absolute;width:38%;min-width:90px;max-width:75%;height:auto;object-fit:contain;cursor:grab;touch-action:none;z-index:3;user-select:none;filter:drop-shadow(0 2px 1px #6d625522)}
+.garment.selected{outline:1px dashed #b66b80;outline-offset:4px}
+.garment:active{cursor:grabbing}
+.canvas-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto 12px}
+.pill{border:2px solid var(--line);background:var(--pink);border-radius:999px;padding:9px 18px;box-shadow:3px 3px 0 var(--line);font:400 16px 'Kalam',cursive}
+.pill.secondary{background:#fffaf0}
+.pill.small{padding:5px 12px;font-size:14px;box-shadow:2px 2px 0 var(--line)}
+.pill:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+.file-label{display:inline-flex;align-items:center;justify-content:center}
+.hidden{display:none!important}
+.right-card{display:flex;flex-direction:column}
+.closet-heading{text-align:center;margin:0 0 18px}
+.closet-heading h2{font:400 22px 'Kalam',cursive;margin:0}
+.closet-heading p{margin:2px 0;color:var(--muted);font-size:16px}
+.closet-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.filter{background:transparent;border:1px solid #b9ad9e;border-radius:20px;padding:6px 12px;color:var(--ink)}
+#closetGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-content:start}
+.clothing-card{background:#fffdf6;border:1.5px solid var(--line);border-radius:16px 13px 17px 12px;padding:9px;min-width:0;cursor:pointer;transition:transform .15s;position:relative}
+.clothing-card:hover{transform:rotate(-1deg) translateY(-2px)}
+.clothing-card img{width:100%;height:145px;object-fit:contain;display:block}
+.item-name{font:400 15px 'Kalam',cursive;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-category{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.empty-state{margin:auto;text-align:center;max-width:340px;padding:38px 12px;color:var(--muted)}
+.empty-state strong{display:block;color:var(--ink);font:700 22px 'Kalam',cursive;margin-bottom:7px}
+.empty-doodle{font-size:42px;color:var(--pink);display:block;margin-bottom:6px}
+.outfit-shelf{margin-top:auto;padding-top:24px}
+.outfit-shelf h3{font:700 18px 'Kalam',cursive;margin:0 0 8px}
+#outfitList{display:flex;gap:8px;flex-wrap:wrap}
+.outfit-chip{border:1px dashed #8e8275;border-radius:16px;padding:5px 12px;background:#fffaf0;font-size:14px;cursor:pointer}
+.status{min-height:22px;text-align:center;color:#8b5260;font-size:15px;margin-top:6px}
+.modal{position:fixed;inset:0;background:#29251f77;display:grid;place-items:center;padding:18px;z-index:20}
+.dialog{background:var(--paper);border:2px solid var(--line);border-radius:24px;padding:24px;width:min(440px,100%);box-shadow:7px 7px 0 #cbaeb7}
+.dialog h2{font:700 23px 'Kalam',cursive;margin:0 0 14px}
+.field{display:grid;gap:5px;margin:10px 0}
+.field input,.field select{width:100%;padding:10px 12px;border:1.5px solid #938779;border-radius:12px;background:#fffdf6;color:var(--ink)}
+.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+@media(max-width:900px){body{padding:12px}.workspace{grid-template-columns:1fr}.paper-card{min-height:auto}.avatar-stage{height:480px}#closetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.masthead{align-items:start;flex-direction:column}.brand{font-size:29px}.paper-card{padding:16px;border-radius:24px}.avatar-stage{height:410px}.clothing-card img{height:115px}}
+</style>
 </head>
 <body>
-
-  <h1>✨ ClosetLab: Avatar & Outfit Studio</h1>
-
-  <div class="app-layout">
-    
-    <!-- LEFT PANEL: AVATAR & CLOTHES UPLOAD -->
-    <div class="panel">
-      <h3>1. Your Personal Avatar Base</h3>
-      <input type="file" id="avatarInput" accept="image/*" onchange="loadCustomAvatar(event)">
-      
-      <h3 style="margin-top: 1.5rem;">2. Add Real Clothes</h3>
-      <select id="categorySelect">
-        <option value="top">Top</option>
-        <option value="bottom">Bottom</option>
-        <option value="shoes">Shoes</option>
-        <option value="outerwear">Outerwear</option>
-      </select>
-      <input type="file" id="imageInput" accept="image/*">
-      <button onclick="uploadClothing()">Process Item (Line-Art AI)</button>
-      <span id="status" style="font-size: 0.8rem; font-weight: bold; color: #38bdf8;"></span>
-
-      <h3 style="margin-top: 1.5rem;">3. Virtual Closet</h3>
-      <div class="wardrobe-grid" id="closetGrid"></div>
-    </div>
-
-    <!-- RIGHT PANEL: DRESS-UP STUDIO -->
-    <div class="panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-        <h3>Dress-Up Canvas</h3>
-        <button onclick="clearCanvas()" style="width:auto; background:#ef4444; padding:0.4rem 1rem;">Clear Canvas</button>
-      </div>
-
-      <div class="canvas-container" id="canvas">
-        <img id="userAvatar" src="https://illustrations.popsy.co/white/standing-person.svg" alt="Avatar">
-      </div>
-    </div>
-
+<div class="page">
+<header class="masthead"><h1 class="brand">closetlab <small>a little place to try things on</small></h1><div class="local-note">✿ saved on this computer</div></header>
+<main class="workspace">
+<section class="paper-card avatar-card">
+  <div><h2 class="section-title">today's little outfit</h2><div class="subtle">put something together just because.</div></div>
+  <div class="avatar-stage" id="canvas">
+    <svg id="avatarPlaceholder" viewBox="0 0 300 560" role="img" aria-label="Avatar placeholder">
+      <ellipse cx="150" cy="532" rx="74" ry="10" fill="#b9ad9d" opacity=".4"/>
+      <path d="M112 106 Q88 55 132 34 Q188 10 207 71 L201 166 Q180 195 119 169Z" fill="#49382f" stroke="#29251f" stroke-width="5"/>
+      <ellipse cx="158" cy="103" rx="51" ry="66" fill="#e9b99c" stroke="#29251f" stroke-width="4"/>
+      <path d="M109 91 Q114 30 168 37 Q210 39 211 93 Q190 67 166 68 Q136 67 109 91Z" fill="#49382f" stroke="#29251f" stroke-width="5"/>
+      <path d="M125 107 Q137 97 148 107 M170 107 Q182 97 193 107" fill="none" stroke="#29251f" stroke-width="5" stroke-linecap="round"/>
+      <path d="M150 137 Q160 145 173 135" fill="none" stroke="#9b5d58" stroke-width="3" stroke-linecap="round"/>
+      <path d="M130 168 L125 193 Q89 201 80 245 L68 345 Q72 367 94 365 L112 285 L108 410 L101 513 Q122 529 143 514 L151 365 L163 514 Q188 530 207 513 L192 285 L212 365 Q237 368 239 344 L224 244 Q217 204 183 193 L181 168Z" fill="#e8b89b" stroke="#29251f" stroke-width="4"/>
+      <path d="M124 191 Q150 210 186 191 L202 282 L99 282Z" fill="#e5d9c7" stroke="#29251f" stroke-width="4"/>
+      <path d="M112 282 L191 282 L198 414 L105 414Z" fill="#c5b8a5" stroke="#29251f" stroke-width="4"/>
+      <path d="M105 414 L150 414 L146 516 L100 516Z M153 414 L198 414 L207 516 L161 516Z" fill="#b6a99a" stroke="#29251f" stroke-width="4"/>
+      <path d="M99 516 Q120 506 146 516 L147 535 L91 535Z M160 516 Q187 507 207 516 L216 535 L160 535Z" fill="#8b8290" stroke="#29251f" stroke-width="4"/>
+    </svg>
   </div>
-
-  <script>
-    const API_URL = 'http://127.0.0.1:8000/api/clothing/';
-    let activeDrag = null;
-    let currentZIndex = 10;
-
-    function loadCustomAvatar(event) {
-      const file = event.target.files[0];
-      if (file) {
-        document.getElementById('userAvatar').src = URL.createObjectURL(file);
-      }
-    }
-
-    async function loadCloset() {
-      try {
-        const res = await fetch(API_URL);
-        const data = await res.json();
-        const grid = document.getElementById('closetGrid');
-        grid.innerHTML = '';
-
-        data.forEach(item => {
-          const imgUrl = item.processed_image || item.original_image;
-          grid.innerHTML += `
-            <div class="clothing-card" onclick="addToCanvas('${imgUrl}', '${item.category}')">
-              <img src="${imgUrl}" alt="${item.category}">
-              <div style="font-size:0.75rem; text-transform:uppercase; font-weight:bold; margin-top:4px; color:#94a3b8;">${item.category}</div>
-            </div>
-          `;
-        });
-      } catch (err) {
-        document.getElementById('status').textContent = 'Server Disconnected!';
-      }
-    }
-
-    async function uploadClothing() {
-      const fileInput = document.getElementById('imageInput');
-      const category = document.getElementById('categorySelect').value;
-      const status = document.getElementById('status');
-
-      if (!fileInput.files[0]) return alert('Select a clothing picture!');
-
-      const formData = new FormData();
-      formData.append('original_image', fileInput.files[0]);
-      formData.append('category', category);
-
-      status.textContent = '⚡ Running Line-Art AI Processor...';
-
-      try {
-        const res = await fetch(API_URL, { method: 'POST', body: formData });
-        if (res.ok) {
-          status.textContent = '✅ Added to Wardrobe!';
-          fileInput.value = '';
-          loadCloset();
-        } else {
-          status.textContent = '❌ Upload Error!';
-        }
-      } catch (err) {
-        status.textContent = '❌ Connection Error!';
-      }
-    }
-
-    // Add item with Z-Index layering & preset snapping
-    function addToCanvas(imgSrc, category) {
-      const canvas = document.getElementById('canvas');
-      const wrapper = document.createElement('div');
-      wrapper.className = 'draggable-item';
-      
-      // Category Auto-Snap position presets
-      if (category === 'top' || category === 'outerwear') {
-        wrapper.style.left = '38%'; wrapper.style.top = '18%';
-      } else if (category === 'bottom') {
-        wrapper.style.left = '38%'; wrapper.style.top = '42%';
-      } else if (category === 'shoes') {
-        wrapper.style.left = '38%'; wrapper.style.top = '72%';
-      } else {
-        wrapper.style.left = '38%'; wrapper.style.top = '30%';
-      }
-
-      currentZIndex += 1;
-      wrapper.style.zIndex = currentZIndex;
-
-      wrapper.innerHTML = `
-        <div class="layer-controls">
-          <button class="layer-btn" onclick="adjustZIndex(this.parentNode.parentNode, 1)">▲</button>
-          <button class="layer-btn" onclick="adjustZIndex(this.parentNode.parentNode, -1)">▼</button>
-          <button class="layer-btn delete" onclick="this.parentNode.parentNode.remove()">✕</button>
-        </div>
-        <img src="${imgSrc}">
-      `;
-
-      wrapper.addEventListener('mousedown', (e) => { 
-        if (e.target.tagName !== 'BUTTON') {
-          activeDrag = wrapper; 
-        }
-      });
-      
-      canvas.appendChild(wrapper);
-    }
-
-    function adjustZIndex(element, change) {
-      let current = parseInt(window.getComputedStyle(element).zIndex) || 1;
-      element.style.zIndex = Math.max(1, current + change);
-    }
-
-    document.addEventListener('mousemove', (e) => {
-      if (!activeDrag) return;
-      const canvas = document.getElementById('canvas').getBoundingClientRect();
-      activeDrag.style.left = `${e.clientX - canvas.left - (activeDrag.offsetWidth / 2)}px`;
-      activeDrag.style.top = `${e.clientY - canvas.top - (activeDrag.offsetHeight / 2)}px`;
-    });
-
-    document.addEventListener('mouseup', () => { activeDrag = null; });
-
-    function clearCanvas() {
-      document.querySelectorAll('.draggable-item').forEach(el => el.remove());
-    }
-
-    loadCloset();
-  </script>
-</body>
-</html>
+  <div class="canvas-tools">
+    <label class="pill secondary file-label" for="avatarInput">add your avatar</label><input class="hidden" id="avatarInput" type="file" accept="image/*">
+    <button class="pill" id="saveOutfit">♡ save this look</button>
+    <button class="pill secondary small" id="clearCanvas">clear clothes</button>
+  </div>
+  <div class="canvas-tools" id="selectedTools" hidden>
+    <button class="pill secondary small" data-action="smaller">− size</button><button class="pill secondary small" data-action="larger">+ size</button>
+    <button class="pill secondary small" data-action="rotate">↻ turn</button><button class="pill secondary small" data-action="front">bring forward</button>
+    <button class="pill secondary small" data-action="back">send back</button><button class="pill secondary small" data-action="delete">remove</button>
+  </div>
+</section>
+<section class="paper-card right-card">
+  <div class="closet-heading"><h2>your closet is waiting... ♡</h2><p>little pieces of your actual wardrobe.</p></div>
+  <div class="closet-toolbar"><span class="subtle" id="itemCount">your collection</span><button class="pill small" id="openUpload">＋ add clothing</button></div>
+  <div id="closetGrid"><div class="empty-state"><span class="empty-doodle">⌁ ♡ ⌁</span><strong>nothing hanging here yet</strong>add a piece from your real wardrobe and it will find its place.</div></div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="outfit-shelf"><h3>looks you've saved</h3><div id="outfitList"><span class="subtle">your saved combinations will appear here.</span></div></div>
+</section>
+</main>
+</div>
+<div class="modal hidden" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+ <form class="dialog" id="uploadForm"><h2 id="uploadTitle">add something from your wardrobe</h2>
+  <label class="field">what shall we call it?<input id="itemName" maxlength="100" placeholder="black oversized tee" required></label>
+  <label class="field">where does it belong?<select id="category"><option value="top">top</option><option value="bottom">bottom</option><option value="outerwear">outerwear</option><option value="shoes">shoes</option><option value="accessory">accessory</option><option value="one_piece">one piece</option></select></label>
+  <label class="field">choose a photo<input id="garmentFile" type="file" accept="image/*" required></label>
+  <div class="subtle">ClosetLab processes the image locally on your computer.</div>
+  <div class="dialog-actions"><button type="button" class="pill secondary" id="cancelUpload">cancel</button><button class="pill" type="submit">add to closet ♡</button></div>
+ </form>
+</div>
+<script>
+const API='/api/';
+const grid=document.getElementById('closetGrid'), statusEl=document.getElementById('status'), canvas=document.getElementById('canvas');
+let clothes=[], selected=null, topZ=10, activePointer=null;
+const avatarInput=document.getElementById('avatarInput');
+const savedAvatarKey='closetlab-avatar-v1';
+const avatarData=localStorage.getItem(savedAvatarKey);
+if(avatarData) setAvatar(avatarData);
+function say(message){statusEl.textContent=message;}
+function setAvatar(src){const placeholder=document.getElementById('avatarPlaceholder');if(placeholder)placeholder.remove();let avatar=document.getElementById('avatar');if(!avatar){avatar=document.createElement('img');avatar.id='avatar';avatar.alt='Your avatar';canvas.prepend(avatar);}avatar.src=src;}
+avatarInput.addEventListener('change',()=>{const file=avatarInput.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{localStorage.setItem(savedAvatarKey,reader.result);setAvatar(reader.result);say('your avatar is ready ♡');};reader.readAsDataURL(file);});
+function imageFor(item){return item.processed_image||item.original_image;}
+function renderCloset(){
+ document.getElementById('itemCount').textContent=clothes.length+' little '+(clothes.length===1?'piece':'pieces');
+ if(!clothes.length){grid.innerHTML='<div class="empty-state"><span class="empty-doodle">⌁ ♡ ⌁</span><strong>nothing hanging here yet</strong>add a piece from your real wardrobe and it will find its place.</div>';return;}
+ grid.innerHTML='';
+ clothes.forEach(item=>{const card=document.createElement('button');card.type='button';card.className='clothing-card';card.innerHTML='<img alt=""><div class="item-name"></div><div class="item-category"></div>';card.querySelector('img').src=imageFor(item);card.querySelector('.item-name').textContent=item.name;card.querySelector('.item-category').textContent=item.category.replace('_',' ');card.addEventListener('click',()=>addToCanvas(item));grid.append(card);});
+}
+function addToCanvas(item,layout){
+ const img=document.createElement('img');img.className='garment';img.src=imageFor(item);img.alt=item.name;img.dataset.itemId=item.id;
+ const category=item.category;
+ const preset=category==='top'||category==='outerwear'?{x:31,y:23,w:39}:category==='bottom'?{x:34,y:47,w:34}:category==='shoes'?{x:40,y:79,w:22}:{x:37,y:37,w:28};
+ const l=layout||preset;
+ img.style.left=(l.x??preset.x)+'%';img.style.top=(l.y??preset.y)+'%';img.style.width=(l.w??preset.w)+'%';img.style.transform='rotate('+(l.r||0)+'deg)';img.style.zIndex=l.z||(++topZ);
+ img.dataset.rotation=l.r||0;img.dataset.width=l.w??preset.w;img.dataset.x=l.x??preset.x;img.dataset.y=l.y??preset.y;
+ img.addEventListener('pointerdown',startDrag);img.addEventListener('click',()=>selectGarment(img));
+ canvas.append(img);selectGarment(img);return img;
+}
+function selectGarment(img){document.querySelectorAll('.garment').forEach(g=>g.classList.remove('selected'));selected=img;img.classList.add('selected');document.getElementById('selectedTools').hidden=false;}
+function startDrag(e){e.preventDefault();selectGarment(e.currentTarget);activePointer={el:e.currentTarget,startX:e.clientX,startY:e.clientY,left:parseFloat(e.currentTarget.style.left),top:parseFloat(e.currentTarget.style.top)};e.currentTarget.setPointerCapture(e.pointerId);}
+document.addEventListener('pointermove',e=>{if(!activePointer)return;const rect=canvas.getBoundingClientRect();const dx=(e.clientX-activePointer.startX)/rect.width*100,dy=(e.clientY-activePointer.startY)/rect.height*100;const x=Math.max(-5,Math.min(90,activePointer.left+dx)),y=Math.max(-5,Math.min(90,activePointer.top+dy));activePointer.el.style.left=x+'%';activePointer.el.style.top=y+'%';activePointer.el.dataset.x=x;activePointer.el.dataset.y=y;});
+document.addEventListener('pointerup',()=>activePointer=null);
+document.getElementById('selectedTools').addEventListener('click',e=>{const action=e.target.dataset.action;if(!action||!selected)return;let w=parseFloat(selected.dataset.width)||38,r=parseFloat(selected.dataset.rotation)||0,z=parseInt(selected.style.zIndex)||10;if(action==='smaller')w=Math.max(8,w-3);if(action==='larger')w=Math.min(75,w+3);if(action==='rotate')r+=8;if(action==='front')selected.style.zIndex=++topZ;if(action==='back')selected.style.zIndex=1;if(action==='delete'){selected.remove();selected=null;document.getElementById('selectedTools').hidden=true;return;}selected.dataset.width=w;selected.dataset.rotation=r;selected.style.width=w+'%';selected.style.transform='rotate('+r+'deg)';});
+document.getElementById('clearCanvas').addEventListener('click',()=>{document.querySelectorAll('.garment').forEach(el=>el.remove());selected=null;document.getElementById('selectedTools').hidden=true;});
+const modal=document.getElementById('uploadModal');
+document.getElementById('openUpload').addEventListener('click',()=>modal.classList.remove('hidden'));
+document.getElementById('cancelUpload').addEventListener('click',()=>modal.classList.add('hidden'));
+document.getElementById('uploadForm').addEventListener('submit',async e=>{e.preventDefault();const file=document.getElementById('garmentFile').files[0];if(!file)return;const data=new FormData();data.append('name',document.getElementById('itemName').value.trim());data.append('category',document.getElementById('category').value);data.append('original_image',file);say('making a little illustration…');try{const res=await fetch(API+'clothing/',{method:'POST',body:data});if(!res.ok)throw new Error(await res.text());const item=await res.json();clothes.unshift(item);renderCloset();modal.classList.add('hidden');e.target.reset();say('added to your closet ♡');}catch(err){say('could not add that item — is the local server running?');console.error(err);}});
+function currentLayout(){return [...document.querySelectorAll('.garment')].map(el=>({id:Number(el.dataset.itemId),x:parseFloat(el.dataset.x??el.style.left),y:parseFloat(el.dataset.y??el.style.top),w:parseFloat(el.dataset.width),r:parseFloat(el.dataset.rotation),z:parseInt(el.style.zIndex)||1}));}
+document.getElementById('saveOutfit').addEventListener('click',async()=>{const name=prompt('what shall we call this look?','a little everyday outfit');if(name===null)return;const payload={name:name.trim()||'Untitled outfit',layout_data:currentLayout(),avatar_data:localStorage.getItem(savedAvatarKey)||''};try{const res=await fetch(API+'outfits/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!res.ok)throw new Error(await res.text());say('look tucked away ♡');loadOutfits();}catch(err){say('could not save — check the local server.');console.error(err);}});
+async function loadOutfits(){try{const res=await fetch(API+'outfits/');if(!res.ok)return;const outfits=await res.json(),list=document.getElementById('outfitList');list.innerHTML='';if(!outfits.length){list.innerHTML='<span class="subtle">your saved combinations will appear here.</span>';return;}outfits.forEach(o=>{const b=document.createElement('button');b.className='outfit-chip';b.textContent='♡ '+o.name;b.addEventListener('click',()=>restoreOutfit(o));list.append(b);});}catch(e){}}
+function restoreOutfit(outfit){document.querySelectorAll('.garment').forEach(el=>el.remove());if(outfit.avatar_data){localStorage.setItem(savedAvatarKey,outfit.avatar_data);setAvatar(outfit.avatar_data);}outfit.layout_data.forEach(layout=>{const item=clothes.find(c=>c.id===layout.id);if(item)addToCanvas(item,layout);});say('look brought back ♡');}
+async function loadCloset(){try{const res=await fetch(API+'clothing/');if(!res.ok)throw new Error('API unavailable');clothes=await res.json();renderCloset();loadOutfits();}catch(e){say('start the local server to open your closet.');}}
+loadCloset();
+</script>
+</body></html>
