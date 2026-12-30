@@ -1,24 +1,22 @@
+from django.core.files.base import ContentFile
 from rest_framework import viewsets
 from .models import ClothingItem, Outfit
 from .serializers import ClothingItemSerializer, OutfitSerializer
 from .processors import process_clothing_image
 
+
 class ClothingItemViewSet(viewsets.ModelViewSet):
-    queryset = ClothingItem.objects.all().order_by('-created_at')
+    queryset = ClothingItem.objects.all()
     serializer_class = ClothingItemSerializer
 
     def perform_create(self, serializer):
-        instance = serializer.save()
-        if instance.original_image:
-            in_path = instance.original_image.path
-            out_filename = f"processed_{instance.id}.png"
-            out_path = f"media/clothing/processed/{out_filename}"
-            
-            # Process image via ONNX + Line-Art filter
-            process_clothing_image(in_path, out_path)
-            instance.processed_image = f"clothing/processed/{out_filename}"
-            instance.save()
+        item = serializer.save()
+        if item.original_image:
+            processed = process_clothing_image(item.original_image.read())
+            filename = f"closetlab_item_{item.pk}.png"
+            item.processed_image.save(filename, ContentFile(processed), save=True)
+
 
 class OutfitViewSet(viewsets.ModelViewSet):
-    queryset = Outfit.objects.all().order_by('-created_at')
+    queryset = Outfit.objects.all()
     serializer_class = OutfitSerializer
