@@ -1,96 +1,74 @@
-import os
-import io
-import urllib.request
-import numpy as np
-import cv2
-import onnxruntime as ort
-from PIL import Image
+"""Lightweight, local garment cut-out and illustration processing.
 
-# Path for downloading and caching u2net model locally
-MODEL_DIR = os.path.join(os.path.expanduser("~"), ".u2net")
-MODEL_PATH = os.path.join(MODEL_DIR, "u2net.onnx")
-MODEL_URL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx"
+This intentionally uses Pillow only: no downloaded neural-network weights,
+GPU runtime, hosted API, or paid service is required.
+"""
+from collections import deque
+from io import BytesIO
+
+from PIL import Image, ImageEnhance, ImageFilter
 
 
-def get_onnx_session():
-    """Ensure u2net.onnx exists and initialize ONNX Runtime session."""
-    if not os.path.exists(MODEL_PATH):
-        os.makedirs(MODEL_DIR, exist_ok=True)
-        print(f"Downloading u2net.onnx to {MODEL_PATH}...")
-        urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
-        print("Model downloaded successfully!")
-    return ort.InferenceSession(MODEL_PATH, providers=["CPUExecutionProvider"])
+def _remove_light_background(image):
+    """Remove a near-white studio background connected to the image edges."""
+    image = image.convert("RGBA")
+    width, height = image.size
+    pixels = image.load()
+    visited = bytearray(width * height)
+    queue = deque()
 
+    # Seed every edge pixel. Only near-white, low-saturation pixels are removed,
+    # so a dark garment on a white product-photo background is preserved.
+    for x in range(width):
+        queue.append((x, 0))
+        queue.append((x, height - 1))
+    for y in range(1, height - 1):
+        queue.append((0, y))
+        queue.append((width - 1, y))
 
-# Initialize ONNX Session at startup
-session = get_onnx_session()
+    while queue:
+        x, y = queue.popleft()
+        index = y * width + x
+        if visited[index]:
+            continue
+        visited[index] = 1
+        r, g, b, a = pixels[x, y]
+        if a == 0:
+            continue
+        if min(r, g, b) < 205 or max(r, g, b) - min(r, g, b) > 34:
+            continue
+        pixels[x, y] = (r, g, b, 0)
+        if x > 0: queue.append((x - 1, y))
+        if x + 1 < width: queue.append((x + 1, y))
+        if y > 0: queue.append((x, y - 1))
+        if y + 1 < height: queue.append((x, y + 1))
 
-
-def remove_background_onnx(pil_img):
-    """Pure ONNX implementation of u2net background removal."""
-    orig_w, orig_h = pil_img.size
-
-    # Preprocess image for U2Net (RGB, 320x320, normalized)
-    img_resized = pil_img.convert("RGB").resize((320, 320), Image.BILINEAR)
-    img_np = np.array(img_resized).astype(np.float32) / 255.0
-
-    # Normalize (ImageNet mean & std)
-    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-    img_np = (img_np - mean) / std
-
-    # Change data shape: (H, W, C) -> (1, C, H, W)
-    img_np = img_np.transpose((2, 0, 1))
-    img_np = np.expand_dims(img_np, axis=0)
-
-    # Run inference
-    input_name = session.get_inputs()[0].name
-    output_name = session.get_outputs()[0].name
-    preds = session.run([output_name], {input_name: img_np})[0]
-
-    # Post-process alpha mask
-    mask = preds[0][0]
-    mask = (mask - mask.min()) / (mask.max() - mask.min() + 1e-8)  # normalize 0 to 1
-    mask_pil = Image.fromarray((mask * 255).astype(np.uint8)).resize(
-        (orig_w, orig_h), Image.BILINEAR
-    )
-
-    # Apply alpha channel
-    result_img = pil_img.convert("RGBA")
-    result_img.putalpha(mask_pil)
-    return result_img
+    return image
 
 
 def process_clothing_image(input_image_bytes):
-    # Load original image
-    pil_img = Image.open(io.BytesIO(input_image_bytes))
+    """Return a transparent PNG with a soft hand-inked finish."""
+    with Image.open(BytesIO(input_image_bytes)) as source:
+        image = source.convert("RGBA")
+        image.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
 
-    # 1. Background removal using ONNX directly
-    nobg_pil = remove_background_onnx(pil_img)
+    # Already-transparent generated art keeps its alpha; ordinary white studio
+    # photos (such as the uploaded black tee) get an edge-connected cut-out.
+    if image.getchannel("A").getextrema()[0] > 0:
+        image = _remove_light_background(image)
 
-    # Convert to OpenCV format (BGRA)
-    np_img = np.array(nobg_pil)
-    bgr = cv2.cvtColor(np_img, cv2.COLOR_RGBA2BGR)
-    alpha = np_img[:, :, 3]
+    alpha = image.getchannel("A").filter(ImageFilter.GaussianBlur(0.7))
+    rgb = image.convert("RGB")
+    softened = rgb.filter(ImageFilter.SMOOTH)
+    inked = rgb.filter(ImageFilter.EDGE_ENHANCE_MORE)
+    illustration = Image.blend(softened, inked, 0.22)
+    illustration = ImageEnhance.Color(illustration).enhance(0.88)
+    illustration.putalpha(alpha)
 
-    # 2. Vector-style Illustration Filter
-    color = cv2.bilateralFilter(bgr, d=9, sigmaColor=75, sigmaSpace=75)
+    bounds = illustration.getbbox()
+    if bounds:
+        illustration = illustration.crop(bounds)
 
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    blur = cv2.medianBlur(gray, 7)
-    edges = cv2.adaptiveThreshold(
-        blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 9, 2
-    )
-    edges = cv2.cvtColor(edges, cv2.COLOR_GRAY2BGR)
-
-    cartoon_bgr = cv2.bitwise_and(color, edges)
-
-    # Re-apply transparency
-    b, g, r = cv2.split(cartoon_bgr)
-    cartoon_rgba = cv2.merge([r, g, b, alpha])
-
-    # Return PNG bytes
-    result_pil = Image.fromarray(cartoon_rgba)
-    buffer = io.BytesIO()
-    result_pil.save(buffer, format="PNG")
-    return buffer.getvalue()
+    output = BytesIO()
+    illustration.save(output, format="PNG", optimize=True)
+    return output.getvalue()
