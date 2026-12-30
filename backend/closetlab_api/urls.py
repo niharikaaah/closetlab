@@ -1,16 +1,13 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import include, path
+from django.views.generic import TemplateView
 from django.conf import settings
 from django.conf.urls.static import static
-from rest_framework.routers import DefaultRouter
-from wardrobe.views import ClothingItemViewSet
-
-router = DefaultRouter()
-router.register(r'clothing', ClothingItemViewSet, basename='clothingitem')
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('api/', include(router.urls)),
+    path("", TemplateView.as_view(template_name="index.html"), name="home"),
+    path("admin/", admin.site.urls),
+    path("api/", include("wardrobe.urls")),
 ]
 
 if settings.DEBUG:
